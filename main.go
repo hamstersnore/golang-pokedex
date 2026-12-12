@@ -46,6 +46,11 @@ func main() {
 				description: "Inspect Pokemon data",
 				callback:    commandInspect,
 			},
+			"pokedex": {
+				name:        "pokedex",
+				description: "Shows Pokedex list",
+				callback:    commandPokedex,
+			},
 		},
 		nextLocation:     "",
 		previousLocation: "",
