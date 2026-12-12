@@ -3,20 +3,27 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
+
+	"github.com/hamstersnore/golang-pokedex/models"
+	"github.com/hamstersnore/golang-pokedex/pokecache"
 )
 
 type config struct {
 	commandRegistry  map[string]cliCommand
 	nextLocation     string
 	previousLocation string
+	client           *http.Client
+	cache            *pokecache.Cache
+	pokedex          map[string]models.Pokemon
 }
 
 type cliCommand struct {
 	name        string
 	description string
-	callback    func(*config) error
+	callback    func(*config, string) error
 }
 
 func cleanInput(text string) []string {
@@ -35,15 +42,18 @@ func startRepl(c *config) {
 		input := scanner.Text()
 		splitInput := cleanInput(input)
 		firstWord := splitInput[0]
+		parameter := ""
+		if len(splitInput) > 1 {
+			parameter = splitInput[1]
+		}
 		command, ok := c.commandRegistry[firstWord]
 		if !ok {
 			fmt.Println("Unknown command")
 			continue
 		}
-		err := command.callback(c)
+		err := command.callback(c, parameter)
 		if err != nil {
-			fmt.Printf("Error: %v", err)
-			os.Exit(100)
+			fmt.Printf("Error: %s\n", err.Error())
 		}
 	}
 }

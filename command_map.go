@@ -3,7 +3,11 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
+	"time"
+
+	"github.com/hamstersnore/golang-pokedex/constants"
 )
 
 type LocationAreaResponse struct {
@@ -16,16 +20,16 @@ type LocationAreaResponse struct {
 	} `json:"results"`
 }
 
-func commandMap(c *config) error {
+func commandMap(c *config, parameter string) error {
 
-	url := "https://pokeapi.co/api/v2/location-area/"
+	url := constants.URL_LOCATION
 	if c.nextLocation != "" {
 		url = c.nextLocation
 	}
 	return getLocationsAndPrintResults(c, url)
 }
 
-func commandMapb(c *config) error {
+func commandMapb(c *config, parameter string) error {
 	if c.previousLocation == "" {
 		fmt.Println("you're on the first page")
 		return nil
@@ -34,22 +38,21 @@ func commandMapb(c *config) error {
 }
 
 func getLocationsAndPrintResults(c *config, url string) error {
-	client := &http.Client{}
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return err
-	}
-	res, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	if res.StatusCode != 200 {
-		return fmt.Errorf("Not a success status code: %d", res.StatusCode)
+	data, ok := c.cache.Get(url)
+	var err error
+	if !ok {
+		fmt.Println("Getting data from service")
+		data, err = getDataFromService(c, url)
+		if err != nil {
+			return err
+		}
+		c.cache.Add(url, data, time.Minute*5)
+	} else {
+		fmt.Println("Getting data from cache")
 	}
 
 	var response LocationAreaResponse
-	decoder := json.NewDecoder(res.Body)
-	if err := decoder.Decode(&response); err != nil {
+	if err := json.Unmarshal(data, &response); err != nil {
 		return err
 	}
 
@@ -65,4 +68,26 @@ func getLocationsAndPrintResults(c *config, url string) error {
 	}
 
 	return nil
+}
+
+func getDataFromService(c *config, url string) ([]byte, error) {
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	res, err := c.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != 200 {
+		return nil, fmt.Errorf("Not a success status code: %d", res.StatusCode)
+	}
+	data, err := io.ReadAll(res.Body)
+	if err != nil {
+		return nil, err
+	}
+	return data, nil
 }
